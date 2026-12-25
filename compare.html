@@ -15,7 +15,7 @@
 </head>
 <body>
 <div class="screenonly">
-<header class="topbar"><div><div class="brand"><h1>物件比較くん</h1><small>v0.2.0</small></div><p class="help">マイソクをまとめて読み込み、候補物件を一枚の比較表に。</p></div><div class="topactions"><button id="demoPdf">サンプルPDFで試す</button><button id="demo">入力例</button><button id="save">編集データ保存</button><label class="filebtn">データを開く<input type="file" id="load" accept=".json,application/json"></label><button class="primary" id="print">印刷・PDF保存</button></div></header>
+<header class="topbar"><div><div class="brand"><h1>物件比較くん</h1><small>v0.2.1</small></div><p class="help">マイソクをまとめて読み込み、候補物件を一枚の比較表に。</p></div><div class="topactions"><button id="demoPdf">サンプルPDFで試す</button><button id="demo">入力例</button><button id="save">編集データ保存</button><label class="filebtn">データを開く<input type="file" id="load" accept=".json,application/json"></label><button class="primary" id="print">印刷・PDF保存</button></div></header>
 <main class="page">
 <section class="panel intake">
 <div><div class="modebar"><strong>取引区分</strong><div class="mode-switch" role="group" aria-label="取引区分"><button id="rentMode" type="button" aria-pressed="true">賃貸</button><button id="saleMode" type="button" aria-pressed="false">売買</button></div></div><div id="drop" class="drop"><strong>マイソクPDFをまとめて投入</strong><span class="help">複数ファイル選択・ドラッグ＆ドロップ対応（1ファイル＝1物件）</span><label class="filebtn primary">PDFを選択<input id="pdfFiles" type="file" accept="application/pdf,.pdf" multiple></label><label class="check"><input id="ocrEnabled" type="checkbox" checked> 文字のないPDFはOCRを試す（時間がかかります）</label></div><div class="status" id="status" aria-live="polite">PDFの内容はサーバーへ送信せず、ブラウザ内で処理します。初回は読取ライブラリを取得します。</div><div id="progress" class="progress"><span></span></div></div>
@@ -78,35 +78,58 @@ function updateMonthly(p,force=false){const a=yen(p.values.rent),b=yen(p.values.
 function updateSaleMonthly(p,force=false){const a=yen(p.values.fee),b=yen(p.values.reserve);if(force||!p.values.saleMonthly)p.values.saleMonthly=a!==null&&b!==null?formatYen(a+b):'';}
 function parseInfo(text,filename=''){
  const raw=normalize(text),lines=raw.split('\n').map(s=>s.trim()).filter(Boolean), joined=lines.join('\n'), result=emptyValues();
- const compact=joined.replace(/賃\s+料/g,'賃料').replace(/敷\s+金/g,'敷金').replace(/礼\s+金/g,'礼金').replace(/管\s*理\s+費/g,'管理費').replace(/間\s+取\s*り/g,'間取り');
+ // Normalize spaced table labels without joining separate lines.
+ const labelNames=['賃料','家賃','管理費','共益費','敷金','礼金','間取り','専有面積','使用部分面積','完成年月','築年月','建築年月','所在地','物件所在地','交通','最寄り駅','入居可能日','入居時期','駐車場','建物構造','階数','所在階','方位','土地面積','建物面積','販売価格','修繕積立金','物件種別','土地権利','部屋番号','名称','種別','契約期間','設備項目'];
+ let compact=joined;for(const label of labelNames){const pattern=label.split('').join('[ \\t]*');compact=compact.replace(new RegExp(pattern,'g'),label);}
+ const rows=compact.split('\n');
+ const yenMoney='(?:[0-9][0-9,]*(?:\\.[0-9]+)?\\s*(?:万円|円)|無料|不要|なし|無)';
+ const roomNo='[0-9]{1,6}[A-Za-z]?';
  const money='(?:[0-9][0-9,]*(?:\\.[0-9]+)?\\s*(?:万円|円)|無料|不要|なし|無|[0-9]+(?:\\.[0-9]+)?\\s*(?:ヶ月|か月|カ月|月))';
  const extract=(labels,pat,flags='i')=>{const re=new RegExp('(?:'+labels+')[ \t]*[:：]?\\s*('+pat+')',flags);const m=compact.match(re);return m?m[1].trim():'';};
  const one=(labels)=>extract(labels,'[^\\n]{1,65}');
- result.rent=moneyText(extract('(?<!月額)(?:賃料|家賃|賃貸料)',money));
- result.fee=moneyText(extract('(?:管理費[・/／]?共益費|管理費|共益費)',money));
+ // A rent is a currency amount, never a number of months (brokerage, renewal, deposit).
+ result.rent=moneyText(extract('(?<!月額)(?:賃料|家賃|賃貸料)(?:[ \\t]*[:：]?[ \\t]*'+roomNo+'\\s*号室)?',yenMoney));
+ result.fee=moneyText(extract('(?:管理費[・/／]?共益費|管理費|共益費)',yenMoney));
  const saleMoney='(?:[0-9][0-9,]*(?:\\.[0-9]+)?\\s*億(?:\\s*[0-9][0-9,]*(?:\\.[0-9]+)?\\s*万)?\\s*円|[0-9][0-9,]*(?:\\.[0-9]+)?\\s*(?:万円|円))';
  result.salePrice=extract('販売価格|売買価格|物件価格|売出価格',saleMoney)||((mode==='sale'||/売買|中古マンション|中古戸建|新築戸建|新築マンション/.test(compact))?extract('(?<![\\p{L}])価格',saleMoney,'iu'):'');
  result.salePrice=result.salePrice.replace(/\s+/g,'');
- result.reserve=moneyText(extract('修繕積立金|修繕積立費',money));
+ result.reserve=moneyText(extract('修繕積立金|修繕積立費',yenMoney));
  result.propertyType=extract('物件種別|種別','(?:新築|中古)?\\s*(?:分譲マンション|マンション|一戸建て|一戸建|戸建て|戸建|住宅|土地|売地|店舗|事務所|アパート)')||(compact.match(/(?:新築|中古)\s*(?:マンション|一戸建て|一戸建|戸建て|戸建)/)||[])[0]||'';
  const areaPattern='[0-9][0-9,]*(?:\\.[0-9]+)?\\s*(?:m2|㎡|m²|平米)';
  result.landArea=extract('土地面積|敷地面積',areaPattern);result.buildingArea=extract('建物面積|延床面積|延べ床面積',areaPattern);
- result.rights=one('土地権利|権利形態|敷地権利');result.structure=one('建物構造|構造');result.condition=one('現況');result.handover=one('引渡時期|引渡し時期|引渡日|引渡し|引渡');result.purchaseCosts=moneyText(extract('購入諸費用|諸費用(?:合計|総額)?',money));
+ result.rights=one('土地権利|権利形態|敷地権利');result.structure=one('建物構造|構造');result.condition=extract('(?:^|\\n|[ \\t])現況','(?:空室|空家|空き家|居住中|賃貸中|使用中|更地|建築中|未完成|古家あり)');result.handover=one('引渡時期|引渡し時期|引渡日|引渡し|引渡');result.purchaseCosts=moneyText(extract('購入諸費用|諸費用(?:合計|総額)?',money));
  result.deposit=moneyText(extract('敷金|保証金',money));result.key=moneyText(extract('礼金',money));
- result.initial=moneyText(extract('初期費用(?:合計|総額)?|契約金(?:合計|総額)?',money));
+ result.initial=moneyText(extract('初期費用(?:合計|総額)?|契約金(?:合計|総額)?',yenMoney));
  result.layout=extract('間取り|間取','[1-9]\\s*(?:SLDK|LDK|SDK|DK|SK|K|R|SL|L|S)(?:\\+S)?')||(compact.match(/(?:^|[^0-9A-Za-z])([1-9]\s*(?:SLDK|LDK|SDK|DK|SK|K|R)(?:\+S)?)(?=[^A-Za-z]|$)/i)||[])[1]||'';
  result.area=extract('専有面積|使用部分面積|専有',areaPattern)||(!result.salePrice&&!result.landArea&&!result.buildingArea&&mode==='rent'?(compact.match(/([0-9]+(?:\.[0-9]+)?\s*(?:m2|㎡|m²|平米))/i)||[])[1]||'':'');
  result.built=extract('完成年月|築年月|建築年月|建築年|築年','(?:西暦\\s*)?(?:19|20)[0-9]{2}\\s*[年/.-]\\s*[0-9]{1,2}\\s*月?|(?:令和|平成|昭和)\\s*[0-9元]+\\s*年\\s*(?:[0-9]{1,2}\\s*月)?');
- result.access=one('最寄り駅|最寄駅|交通|アクセス')||(compact.match(/([^\n]{0,35}駅\s*(?:徒歩|歩)\s*[0-9]+\s*分)/)||[])[1]||'';
- result.address=one('所在地|住所|物件所在地');result.floor=extract('所在階|階数|階部分','(?:地下)?[0-9]+\\s*階(?:\\s*[/／]\\s*[0-9]+\\s*階)?');
- result.direction=extract('主要採光面|向き|方角','北東|北西|南東|南西|北|南|東|西');
- result.parking=one('駐車場');result.pet=one('ペット');result.facilities=one('設備|設備・条件');result.entry=one('入居時期|入居可能日|入居');result.renew=moneyText(extract('更新料',money));result.internet=one('インターネット|ネット回線');
- const trimAtLabel=s=>normalize(s).split(/\s+(?=賃料|家賃|管理費|共益費|敷金|礼金|間取り|専有面積|所在階|築年月|交通|所在地|物件名|設備|取引態様|契約期間|駐車場|販売価格|売買価格|物件価格|物件種別|修繕積立金|土地面積|建物面積|土地権利|構造|現況|引渡時期|諸費用)/)[0].trim();
+ // Prefer a complete station + walking time, not partial text in multi-column PDFs.
+ const stationRe=/(?:駅[」』）)]?\s*(?:徒歩|歩)\s*[0-9]+\s*分)/;
+ const stationIn=row=>{if(!row)return '';const cleaned=row.replace(/^[\s■◆●:：]+/,'').replace(/^(?:交通|最寄り駅|最寄駅|アクセス)\s*[:：]?\s*/,'').replace(/^寄\s+/,'');const m=stationRe.exec(cleaned);if(!m)return '';const pre=cleaned.slice(0,m.index);if(pre.length>65||/[。！？!?]/.test(pre))return '';return cleaned.slice(0,m.index+m[0].length).trim();};
+ const accessLabel=/(?:^|[ \t])(?:交通|最寄り駅|最寄駅|アクセス)[ \t]*[:：]?[ \t]*/;
+ let access='';
+ for(let i=0;i<rows.length&&!access;i++){const label=accessLabel.exec(rows[i]);if(!label)continue;const same=rows[i].slice(label.index+label[0].length);access=stationIn(rows[i-1])||stationIn(same)||stationIn(rows[i+1])||stationIn(rows[i+2]);}
+ result.access=(access||rows.map(stationIn).find(Boolean)||'').replace(/⻲/g,'亀').replace(/戶/g,'戸').replace(/‧/g,'・');
+ if(!result.access){const t=one('最寄り駅|最寄駅|交通|アクセス');if(/駅|バス|分|停留所/.test(t))result.access=t;}
+ result.address=one('所在地|住所|物件所在地');result.floor=extract('所在階|階数|階部分','(?:地上|地下)?[0-9]+\\s*(?:階(?:部分)?(?:\\s*[/／]\\s*[0-9]+\\s*階)?|[/／]\\s*[0-9]+\\s*階)');
+ result.direction=extract('主要採光面|向き|方角|方位','北東|北西|南東|南西|北|南|東|西')||(one('所在階').match(/(北東|北西|南東|南西|北|南|東|西)向き/)||[])[1]||'';
+ result.parking=moneyText(extract('駐車場[ \\t]*[（(]?[ \\t]*(?:月額[ \\t]*[:：]?[ \\t]*)?',yenMoney));
+ // A more explicit amount per month takes priority over a headline with tax not yet included.
+ const parkingMonthly=compact.match(/駐車場\s*[(（]\s*([0-9][0-9,]*\s*円)\s*[/／]\s*月/);if(parkingMonthly)result.parking=moneyText(parkingMonthly[1])+'/月';
+ if(!result.parking)result.parking=extract('駐車場','(?:空きあり|空き有り|空きなし|空無|空有|なし|有り|あり|無|有)');
+ result.pet=extract('ペット','(?:飼育相談可|相談可|相談|飼育可|飼育不可|可|不可|禁止)');
+ result.facilities=extract('(?:^|\\n)設備(?:・条件)?[ \\t]*[:：]','[^\\n]{1,65}');
+ result.entry=one('入居時期|入居可能日|入居可能時期');
+ result.renew=moneyText(extract('更新料(?:[ \\t]*[(（]?[ \\t]*更新後賃料の)?',money));
+ result.internet=/(?:インターネット|ネット使用料|NURO光|NURO 光)[ \t]*(?:無料|不要)/.test(compact)?'無料':extract('インターネット|ネット回線','(?:対応|完備|あり|なし|有|無)');
+ const trimAtLabel=s=>normalize(s).split(/\s+(?=賃料|家賃|管理費|共益費|敷金|礼金|間取り|専有面積|所在階|築年月|交通|所在地|物件名|設備|方位|階数|完成年月|種別|入居可能日|入居時期|取引態様|契約期間|駐車場|販売価格|売買価格|物件価格|物件種別|修繕積立金|土地面積|建物面積|土地権利|構造|現況|引渡時期|諸費用)/)[0].trim();
  for(const k of Object.keys(result))result[k]=trimAtLabel(result[k]);
  result.layout=result.layout.replace(/\s+/g,'').toUpperCase();for(const k of ['area','landArea','buildingArea'])result[k]=result[k].replace(/\s+/g,'').replace(/m2|m²|平米/i,'㎡');
- let name=trimAtLabel(one('物件名|建物名|マンション名|アパート名'));
- if(!name||/^(賃料|管理費|間取り|所在地|交通)[\s:：]/.test(name))name=filename.replace(/\.pdf$/i,'');
- const room=extract('部屋番号|号室','[0-9A-Za-z-]+');if(room&&name&&!name.includes(room))name+=' '+room+'号室';
+ let name=trimAtLabel(extract('(?:^|\\n)[ \\t]*(?:物件名称|物件名|建物名|マンション名|アパート名|名称)[ \\t]*[:：]?', '[^\\n]{1,65}'));
+ const filenameName=normalize(filename).replace(/\.pdf$/i,'').replace(/^【[^】]+】\s*/,'').replace(/^(?:19|20)\d{6}[_\- ]+/,'').replace(/_+/g,' ').trim();
+ if(!name||/^(賃料|管理費|間取り|所在地|交通)[\s:：]/.test(name))name=filenameName.replace(/\s*\(([0-9]{1,6}[A-Za-z]?)\)\s*$/,' $1号室');
+ const room=extract('部屋番号',roomNo)||(compact.match(new RegExp('(?:^|[^0-9])('+roomNo+')\\s*号室'))||[])[1]||'';
+ if(room&&name&&!new RegExp('(?:^|[^0-9])'+room+'\\s*(?:号室|$)').test(name)&&!/\d+\s*号室/.test(name))name+=' '+room+'号室';
  const a=yen(result.rent),b=yen(result.fee);if(a!==null&&b!==null)result.monthly=formatYen(a+b);
  const reserve=yen(result.reserve);if(b!==null&&reserve!==null)result.saleMonthly=formatYen(b+reserve);
  return {name,values:result};
