@@ -15,14 +15,14 @@
 </head>
 <body>
 <div class="screenonly">
-<header class="topbar"><div><div class="brand"><h1>物件比較くん</h1><small>v0.3.0</small></div><p class="help">マイソクPDF・SUUMOの物件情報を一枚の比較表に。</p></div><div class="topactions"><button id="demoPdf">サンプルPDFで試す</button><button id="demo">入力例</button><button id="save">編集データ保存</button><label class="filebtn">データを開く<input type="file" id="load" accept=".json,application/json"></label><button class="primary" id="print">印刷・PDF保存</button></div></header>
+<header class="topbar"><div><div class="brand"><h1>物件比較くん</h1><small>v0.3.1</small></div><p class="help">マイソクPDF・SUUMOの物件情報を一枚の比較表に。</p></div><div class="topactions"><button id="demoPdf">サンプルPDFで試す</button><button id="demo">入力例</button><button id="save">編集データ保存</button><label class="filebtn">データを開く<input type="file" id="load" accept=".json,application/json"></label><button class="primary" id="print">印刷・PDF保存</button></div></header>
 <main class="page">
 <section class="panel intake">
 <div><div class="modebar"><strong>取引区分</strong><div class="mode-switch" role="group" aria-label="取引区分"><button id="rentMode" type="button" aria-pressed="true">賃貸</button><button id="saleMode" type="button" aria-pressed="false">売買</button></div></div><div id="drop" class="drop"><strong>マイソクPDFをまとめて投入</strong><span class="help">複数ファイル選択・ドラッグ＆ドロップ対応（1ファイル＝1物件）</span><label class="filebtn primary">PDFを選択<input id="pdfFiles" type="file" accept="application/pdf,.pdf" multiple></label><label class="check"><input id="ocrEnabled" type="checkbox" checked> 文字のないPDFはOCRを試す（時間がかかります）</label></div><section class="suumo-box" aria-labelledby="suumoTitle"><h3 id="suumoTitle">SUUMO URL取り込み（ChatGPT連携）</h3><label for="suumoUrls">物件URL（1行に1件、最大20件）</label><textarea id="suumoUrls" placeholder="https://suumo.jp/chintai/bc_.../"></textarea><div class="actions"><button id="suumoPromptButton" class="primary" type="button">解析依頼文をコピー</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPTを開く</a></div><p class="help">URLを貼って依頼文をコピーし、ChatGPTに送信。返されたJSONを下に貼ると、PDFの物件と一緒に比較できます。</p><details id="suumoPromptDetails"><summary>解析依頼文を確認・手動コピー</summary><textarea id="suumoPromptText" readonly aria-label="ChatGPTへの解析依頼文"></textarea></details><label for="suumoResult">ChatGPTの解析結果（JSON）</label><textarea id="suumoResult" class="result-input" placeholder='{"schema":"suumo-import-v1","properties":[...]}'></textarea><div class="actions"><button id="suumoImport" type="button" class="primary">解析結果を物件に追加</button><label class="filebtn">解析JSONファイル<input type="file" id="suumoFile" accept=".json,application/json"></label></div><p class="help">写真は掲載画像を参照します。未取得の項目・写真は空欄のまま。内容と利用条件を確認してください。</p></section><div class="status" id="status" aria-live="polite">PDFの内容はサーバーへ送信せず、ブラウザ内で処理します。初回は読取ライブラリを取得します。</div><div id="progress" class="progress"><span></span></div></div>
 <div class="meta"><label>比較表タイトル<input id="sheetTitle" type="text" value="賃貸物件比較表"></label><label>お客様名・宛先（任意）<input id="customer" type="text" placeholder="例：〇〇 様"></label><label>担当者・店舗名（任意）<input id="staff" type="text" placeholder="例：〇〇店　担当：〇〇"></label><p class="help">読み取り結果は候補です。元資料と照合し、必要に応じて訂正してください。</p></div>
 </section>
 <div class="workspace">
-<aside class="panel settings"><div><h2>比較する項目</h2><p class="help">不要な項目は外せます。</p><div id="fields" class="checklist" style="margin-top:10px"></div><div class="custom-section"><h3>自由記述項目</h3><p class="help">独自の比較項目を追加できます。</p><form id="customAddForm" class="custom-add"><input id="customName" type="text" maxlength="80" placeholder="例：エニタイムまでの徒歩時間" aria-label="追加する比較項目名"><button type="submit" class="primary small">＋追加</button></form><div id="customList" class="custom-list"></div></div></div><div class="subline"><h2>出力設定</h2><label class="check"><input id="showPhotos" type="checkbox" checked> 写真・間取り画像</label><label class="check"><input id="showComments" type="checkbox" checked> おすすめポイント・備考</label><label class="check"><input id="showRent" type="checkbox" checked> <span id="amountLabel">家賃を見出しに表示</span></label><div class="help" style="margin-top:8px">A4横・1ページ最大3物件。4件目以降は次ページに続きます。</div></div></aside>
+<aside class="panel settings"><div><h2>比較する項目</h2><p class="help">不要な項目は外せます。</p><div id="fields" class="checklist" style="margin-top:10px"></div><div class="custom-section"><h3>自由記述項目</h3><p class="help">独自の比較項目を追加できます。</p><form id="customAddForm" class="custom-add"><input id="customName" type="text" maxlength="80" placeholder="例：エニタイムまでの徒歩時間" aria-label="追加する比較項目名"><button type="submit" class="primary small">＋追加</button></form><div id="customList" class="custom-list"></div></div></div><div class="subline"><h2>出力設定</h2><label class="check"><input id="showPhotos" type="checkbox" checked> 写真・間取り画像</label><label class="check"><input id="showComments" type="checkbox" checked> おすすめポイント・備考</label><label class="check"><input id="showRent" type="checkbox" checked> <span id="amountLabel">家賃を見出しに表示</span></label><div class="help" style="margin-top:8px">A4横・1ページ最大3物件。4件目以降は次ページに続きます。 PDF保存名：宛先＋物件比較表＋日付＋連番。</div></div></aside>
 <section class="panel"><div class="section-title"><div><h2>候補物件 <span id="count" style="color:var(--accent)">0</span>件</h2><p class="help">写真と自動抽出値を確認・編集してください。</p></div><button id="addManual">＋ 手入力で追加</button></div><div id="properties" class="properties"></div></section>
 </div>
 <section class="panel preview"><div class="section-title"><h2>出力プレビュー</h2><button class="primary" id="printBottom">印刷・PDF保存</button></div><div class="preview-scroll" id="preview"></div></section>
@@ -284,9 +284,42 @@ function fitPages(root){
 }
 function renderPreview(){const root=$('preview');makePages(root);fitPages(root);}
 function preparePrint(){const root=$('printarea');makePages(root);fitPages(root);}
-let printPrepared=false,printingBusy=false;
-async function doPrint(){if(!properties.length){alert('比較する物件を追加してください。');return;}if(printingBusy)return;printingBusy=true;try{preparePrint();const images=Array.from($('printarea').querySelectorAll('img'));await Promise.race([Promise.allSettled(images.map(im=>typeof im.decode==='function'?im.decode():Promise.resolve())),new Promise(resolve=>setTimeout(resolve,4000))]);const missing=images.filter(im=>!im.naturalWidth).length;if(missing)status('印刷画像のうち'+missing+'枚は読み込めませんでした。プレビューをご確認ください。',true);fitPages($('printarea'));printPrepared=true;window.print();}finally{printPrepared=false;printingBusy=false;}}
-$('print').onclick=doPrint;$('printBottom').onclick=doPrint;window.addEventListener('beforeprint',()=>{if(properties.length&&!printPrepared)preparePrint();});
+// Chrome/Edge's Save as PDF uses the document title as its suggested filename.
+// Keep the title during the print dialog and restore the app title afterwards.
+const normalDocumentTitle=document.title,printSequenceKey='bukken-hikaku-pdf-sequence-v1';
+let printPrepared=false,printingBusy=false,printNameActive=false,printSequenceMemory={date:'',number:0};
+function pdfDateCode(now=new Date()){
+ const parts=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+ return ['year','month','day'].map(type=>parts.find(p=>p.type===type).value).join('');
+}
+function pdfCustomerName(value){
+ const name=String(value||'').replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g,'').replace(/\s+/g,' ').trim().replace(/[. ]+$/g,'').replace(/\s+(様|御中|殿)$/u,'$1').slice(0,100);
+ return name?(/(?:様|御中|殿)$/u.test(name)?name:name+'様'):'';
+}
+function nextPdfFilename(now=new Date()){
+ const date=pdfDateCode(now);let previous=printSequenceMemory.date===date?printSequenceMemory.number:0;
+ try{const stored=JSON.parse(localStorage.getItem(printSequenceKey)||'null');if(stored?.date===date&&Number.isSafeInteger(stored.number)&&stored.number>=0&&stored.number<Number.MAX_SAFE_INTEGER)previous=Math.max(previous,stored.number);}catch{}
+ const number=previous+1;printSequenceMemory={date,number};
+ try{localStorage.setItem(printSequenceKey,JSON.stringify(printSequenceMemory));}catch{}
+ return pdfCustomerName($('customer').value)+'物件比較表'+date+String(number).padStart(2,'0');
+}
+function resetPrintName(){document.title=normalDocumentTitle;printNameActive=false;printPrepared=false;}
+function beginPrintName(force=false){if(force||!printNameActive){document.title=nextPdfFilename();printNameActive=true;}}
+async function doPrint(){
+ if(!properties.length){alert('比較する物件を追加してください。');return;}
+ if(printingBusy)return;printingBusy=true;
+ try{
+  preparePrint();const images=Array.from($('printarea').querySelectorAll('img'));
+  await Promise.race([Promise.allSettled(images.map(im=>typeof im.decode==='function'?im.decode():Promise.resolve())),new Promise(resolve=>setTimeout(resolve,4000))]);
+  const missing=images.filter(im=>!im.naturalWidth).length;
+  if(missing)status('印刷画像のうち'+missing+'枚は読み込めませんでした。プレビューをご確認ください。',true);
+  fitPages($('printarea'));printPrepared=true;beginPrintName(true);window.print();
+ }catch(e){resetPrintName();status('印刷画面を開けませんでした。再度お試しください。',true);}
+ finally{printingBusy=false;}
+}
+$('print').onclick=doPrint;$('printBottom').onclick=doPrint;
+window.addEventListener('beforeprint',()=>{if(properties.length){if(!printPrepared)preparePrint();beginPrintName();}});
+window.addEventListener('afterprint',resetPrintName);
 for(const id of ['sheetTitle','customer','staff'])$(id).oninput=schedulePreview;for(const id of ['showPhotos','showComments','showRent'])$(id).onchange=renderPreview;
 $('pdfFiles').onchange=e=>{addFiles(e.target.files);e.target.value='';};
 for(const ev of ['dragenter','dragover'])$('drop').addEventListener(ev,e=>{e.preventDefault();$('drop').classList.add('drag');});
